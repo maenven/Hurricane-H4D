@@ -44,7 +44,7 @@ public class Config {
     public static final Variable<Boolean> exp = Variable.propb("haven.experimental", false);
     public static final boolean windows = System.getProperty("os.name", "").startsWith("Windows");
     public final Properties localprops = getlocalprops(), userprops = getuserprops();
-	public static final String clientVersion = "v1.71a";
+	public static final String clientVersion = "v1.72a";
 	public static String githubLatestVersion = "Loading...";
 
     private static Config global = null;
@@ -1233,25 +1233,25 @@ public class Config {
             "Purse",
 
             "Cauldron",
-            "Chicken Coop",
+//            "Chicken Coop",
             "Extraction Press",
-            "Fine Study Desk",
+//            "Fine Study Desk",
             "Finery Forge",
             "Fireplace",
             "Frame",
-            "Grand Study Desk",
+//            "Grand Study Desk",
             "Herbalist Table",
             "Kiln",
             "Ore Smelter",
             "Smith's Smelter",
             "Oven",
             "Pane mold",
-            "Rabbit Hutch",
+//            "Rabbit Hutch",
             "Rack",
             "Smoke shed",
             "Stack Furnace",
             "Steelbox",
-            "Study Desk",
+//            "Study Desk",
             "Table",
             "Tub"
     };

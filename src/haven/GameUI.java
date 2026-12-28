@@ -56,6 +56,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     public final long plid;
     private final Hidepanel ulpanel, umpanel, urpanel, /*blpanel, mapmenupanel,*/ brpanel, menupanel;
     public Widget portrait;
+    private Partyview partyview;
     public MenuGrid menu;
     public MapView map;
     public GobIcon.Settings iconconf;
@@ -441,7 +442,14 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
         @Override
         protected void added() {
             super.added();
-            Widget child = new Avaview(UI.scale(111, 111), plid, "avacam");
+            Widget child = new Avaview(UI.scale(111, 111), plid, "avacam") {
+                @Override
+                public void draw(GOut g) {
+                    super.draw(g);
+                    if (partyview != null)
+                        partyview.drawOwnNumber(g, sz);
+                }
+            };
             this.add(child, 0, 0);
         }
 
@@ -1263,6 +1271,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		}
 	} else if(place == "party") {
 	    add(child, portrait.pos("bl").adds(0, 10));
+	    if(child instanceof Partyview view)
+		partyview = view;
 	} else if(place == "meter") {
 	    int x = (meters.size() % 3) * (IMeter.fsz.x + UI.scale(5));
 	    int y = (meters.size() / 3) * (IMeter.fsz.y + UI.scale(2));
@@ -1376,6 +1386,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     }
 
     public void cdestroy(Widget w) {
+	if(w == partyview)
+	    partyview = null;
 	if(w instanceof Window) {
 	    String wndid = wndids.reverse().get((Window)w);
 	    if(wndid != null) {
@@ -1926,7 +1938,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	public static KeyBinding kb_wagonNearestLiftable  = KeyBinding.get("wagonNearestLiftable",  KeyMatch.nil);
 	public static KeyBinding kb_toggleHidingBoxes  = KeyBinding.get("toggleHidingBoxesKB",  KeyMatch.forchar('H', KeyMatch.C));
 	public static KeyBinding kb_toggleCollisionBoxes  = KeyBinding.get("toggleCollisionBoxesKB",  KeyMatch.forchar('B', KeyMatch.S));
-	public static KeyBinding kb_toggleGrowthInfo  = KeyBinding.get("toggleGrowthInfoKB",  KeyMatch.forchar('I',  KeyMatch.C | KeyMatch.S));
+	public static KeyBinding kb_toggleCropGrowthInfo = KeyBinding.get("toggleGrowthInfoKB", KeyMatch.forchar('I', KeyMatch.C | KeyMatch.S));
+	public static KeyBinding kb_toggleTreeBushGrowthInfo = KeyBinding.get("toggleTreeBushGrowthInfoKB", KeyMatch.forchar('T', KeyMatch.C | KeyMatch.S));
 	public static KeyBinding kb_toggleHarvestIcons  = KeyBinding.get("toggleHarvestIconsKB",  KeyMatch.forchar('P',  KeyMatch.C | KeyMatch.S));
 	public static KeyBinding kb_toggleBarrelContentsText = KeyBinding.get("toggleBarrelContentsTextKB",  KeyMatch.forchar('K',  KeyMatch.C | KeyMatch.S));
 	public static KeyBinding kb_toggleIconSignText = KeyBinding.get("toggleIconSignTextKB",  KeyMatch.forchar('J',  KeyMatch.C | KeyMatch.S));
@@ -1969,8 +1982,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    act("lo", "cs");
 	    return(true);
 	} else if(kb_chat.key().match(ev)) {
-	    if(chat.visible() && !chat.hasfocus) {
-		setfocus(chat);
+	    if(chat.tvisible()) {
+		chatWnd.setfocus(chat);
 	    }
 //		else {
 //		if(chat.targetshow) {
@@ -2109,8 +2122,11 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	} else if(kb_toggleCollisionBoxes.key().match(ev)) {
 		OptWnd.showObjectCollisionBoxesCheckBox.set(!OptWnd.showObjectCollisionBoxesCheckBox.a);
 		return(true);
-	} else if(kb_toggleGrowthInfo.key().match(ev)) {
-		OptWnd.displayGrowthInfoCheckBox.set(!OptWnd.displayGrowthInfoCheckBox.a);
+	} else if(kb_toggleCropGrowthInfo.key().match(ev)) {
+		OptWnd.displayCropGrowthInfoCheckBox.set(!OptWnd.displayCropGrowthInfoCheckBox.a);
+		return(true);
+	} else if(kb_toggleTreeBushGrowthInfo.key().match(ev)) {
+		OptWnd.displayTreeBushGrowthInfoCheckBox.set(!OptWnd.displayTreeBushGrowthInfoCheckBox.a);
 		return(true);
 	} else if(kb_toggleHarvestIcons.key().match(ev)) {
 		OptWnd.showTreesBushesHarvestIconsCheckBox.set(!OptWnd.showTreesBushesHarvestIconsCheckBox.a);
@@ -2208,7 +2224,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		makewnd.toggleVisibility();
 		return(true);
     } else if((ev.c == 27) && (map != null) && !map.hasfocus) {
-	    setfocus(map);
+	    setfocus(map, true);
 	    return(true);
 	}
 	return(super.globtype(ev));
