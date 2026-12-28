@@ -41,6 +41,7 @@ import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.UnsupportedAudioFileException;
 import java.awt.*;
+import haven.iosys.tk.*;
 import java.util.function.*;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
@@ -1371,6 +1372,7 @@ public class OptWnd extends Window {
 	public static boolean stamBarLocationIsTop = Utils.getprefb("stamBarLocationIsTop", true);
 	public static CheckBox highlightPartyMembersCheckBox;
 	public static CheckBox showCirclesUnderPartyMembersCheckBox;
+	public static CheckBox displayPartyMemberNumbersCheckBox;
 	public static ColorOptionWidget yourselfPartyColorOptionWidget;
 	public static String[] yourselfPartyColorSetting = Utils.getprefsa("yourselfParty" + "_colorSetting", new String[]{"255", "255", "255", "128"});
 	public static ColorOptionWidget leaderPartyColorOptionWidget;
@@ -1849,7 +1851,13 @@ public class OptWnd extends Window {
                 ChaseVectorSprite.ENEMYCOLOR = enemyVectorColorOptionWidget.currentColor;
             }), enemyVectorColorOptionWidget.pos("ur").adds(16, 0)).tooltip = resetButtonTooltip;
 
-
+			add(displayPartyMemberNumbersCheckBox = new CheckBox("Display Party Member Numbers") {
+				{a = Utils.getprefb("displayPartyMemberNumbers", true);}
+				public void changed(boolean val) {
+					Utils.setprefb("displayPartyMemberNumbers", val);
+				}
+			}, rightColumn.pos("bl").adds(0, 12).xs(320));
+			displayPartyMemberNumbersCheckBox.tooltip = displayPartyMemberNumbersTooltip;
 
 			Widget backButton;
 			add(backButton = new PButton(UI.scale(200), "Back", 27, back, "Advanced Settings"), leftColumn.pos("bl").adds(0, 33).x(0));
@@ -1949,7 +1957,9 @@ public class OptWnd extends Window {
 	public static TextEntry villageNameTextEntry;
 	public static CheckBox villageChatAlertSoundsCheckBox;
 	public static CheckBox autoSelectNewChatCheckBox;
+	public static CheckBox protectChatFocusCheckBox;
 	public static CheckBox removeRealmChatCheckBox;
+	public static CheckBox logChatChannelsCheckBox;
 	public static CheckBox showKinStatusChangeMessages;
 
 	public static HSlider systemMessagesListSizeSlider;
@@ -2014,6 +2024,13 @@ public class OptWnd extends Window {
 				}
 			}, prev.pos("bl").adds(0, 4).x(0));
 
+			prev = add(protectChatFocusCheckBox = new CheckBox("Prevent pop-ups from stealing chat focus"){
+				{a = Utils.getprefb("protectChatFocus", true);}
+				public void changed(boolean val) {
+					Utils.setprefb("protectChatFocus", val);
+				}
+			}, prev.pos("bl").adds(0, 4));
+
 			prev = add(removeRealmChatCheckBox = new CheckBox("Remove public realm chat (requires relog)"){
 				{a = (Utils.getprefb("removeRealmChat", false));}
 				public void changed(boolean val) {
@@ -2063,6 +2080,13 @@ public class OptWnd extends Window {
 					super.changed();
 				}
 			}, prev.pos("ur").adds(6, 0));
+			prev = add(logChatChannelsCheckBox = new CheckBox("Log chat channels to disk") {
+				{a = Utils.getprefb("logChatChannels", false);}
+				public void changed(boolean val) {
+					Utils.setprefb("logChatChannels", val);
+				}
+			}, prev.pos("bl").adds(0, 10));
+			prev.tooltip = RichText.render("Applies to all accounts. After you enter the game, saves new chat messages, including private messages, as daily plain-text files per character in the chat-logs folder inside your client folder. Turning this off does not delete existing logs.", UI.scale(250));
 
 			Widget backButton;
 			add(backButton = new PButton(UI.scale(200), "Back", 27, back, "Advanced Settings"), prev.pos("bl").adds(0, 18).x(0));
@@ -2078,7 +2102,8 @@ public class OptWnd extends Window {
 	public static CheckBox displayObjectDurabilityPercentageCheckBox;
     public static CheckBox showDurabilityCrackTextureCheckBox;
 	public static CheckBox displayObjectQualityOnInspectionCheckBox;
-	public static CheckBox displayGrowthInfoCheckBox;
+	public static CheckBox displayCropGrowthInfoCheckBox;
+	public static CheckBox displayTreeBushGrowthInfoCheckBox;
 	public static CheckBox alsoShowOversizedTreesAbovePercentageCheckBox;
 	public static TextEntry oversizedTreesPercentageTextEntry;
 	public static CheckBox showCritterAurasCheckBox;
@@ -2096,6 +2121,7 @@ public class OptWnd extends Window {
 	public static CheckBox showBeeSkepsRadiiCheckBox;
 	public static CheckBox showFoodTroughsRadiiCheckBox;
 	public static CheckBox showMoundBedsRadiiCheckBox;
+	public static CheckBox showFoodTroughFillLevelTextCheckBox;
 	public static CheckBox showBarrelContentsTextCheckBox;
 	public static CheckBox showIconSignTextCheckBox;
     public static CheckBox showProduceSackTextCheckBox;
@@ -2146,6 +2172,24 @@ public class OptWnd extends Window {
 	public static CheckBox objectPermanentHighlightingCheckBox;
 
 	public class DisplaySettingsPanel extends Panel {
+		private ColorOptionWidget addCropDotColor(String label, String key, GobGrowthInfo.CropDot dot, Coord pos) {
+			Color defaultColor = dot.defaultColor;
+			Consumer<Color> applyColor = color -> {
+				if (dot.setColor(color) && ui != null && ui.sess != null)
+					ui.sess.glob.oc.gobAction(Gob::refreshGrowthInfo);
+			};
+			ColorOptionWidget picker = add(new ColorOptionWidget(label, key, 115, defaultColor.getRed(),
+					defaultColor.getGreen(), defaultColor.getBlue(), defaultColor.getAlpha(), applyColor), pos);
+			applyColor.accept(picker.currentColor);
+			add(new Button(UI.scale(70), "Reset", false).action(() -> {
+				Utils.setprefsa(key + "_colorSetting", new String[]{String.valueOf(defaultColor.getRed()),
+						String.valueOf(defaultColor.getGreen()), String.valueOf(defaultColor.getBlue()),
+						String.valueOf(defaultColor.getAlpha())});
+				picker.cb.colorChooser.setColor(picker.currentColor = defaultColor);
+				applyColor.accept(defaultColor);
+			}), picker.pos("ur").adds(10, 0)).tooltip = resetButtonTooltip;
+			return picker;
+		}
 		public DisplaySettingsPanel(Panel back) {
 			Widget leftColumn;
 			Widget middleColumn;
@@ -2513,7 +2557,7 @@ public class OptWnd extends Window {
 			leftColumn.tooltip = RichText.render("Use this to set how long you want the numbers to be displayed on the ground, in minutes. The numbers will be visible as long as the dust particle effect stays on the tile." +
 					"\n" +
 					"\n$col[218,163,0]{Note:} $col[185,185,185]{Changing this option will only affect the duration of newly spawned cave dust tiles. The duration is set once the wall tile is mined and the cave dust spawns in.}", UI.scale(300));
-			add(sweeperDurationDropbox = new OldDropBox<Integer>(UI.scale(40), sweeperDurations.size(), UI.scale(17)) {
+			leftColumn = add(sweeperDurationDropbox = new OldDropBox<Integer>(UI.scale(40), sweeperDurations.size(), UI.scale(17)) {
 				{
 					super.change(sweeperDurations.get(sweeperSetDuration));
 				}
@@ -2539,6 +2583,21 @@ public class OptWnd extends Window {
 						ui.gui.miningSafetyAssistantWindow.sweeperDurationDropbox.change2(item);
 				}
 			}, leftColumn.pos("ul").adds(160, 2));
+
+			leftColumn = add(new Label("Object Pinging Colors:"), leftColumn.pos("bl").adds(0, 12).x(0));
+			leftColumn = add(areaChatPingColorOptionWidget = new ColorOptionWidget("Area Chat (Alt+LClick):", "areaChatPing", 115, Integer.parseInt(areaChatPingColorSetting[0]), Integer.parseInt(areaChatPingColorSetting[1]), Integer.parseInt(areaChatPingColorSetting[2]), Integer.parseInt(areaChatPingColorSetting[3]), (Color col) -> {
+			}){}, leftColumn.pos("bl").adds(1, 1));
+			add(new Button(UI.scale(70), "Reset", false).action(() -> {
+				Utils.setprefsa("areaChatPing" + "_colorSetting", new String[]{"255", "183", "0", "255"});
+				areaChatPingColorOptionWidget.cb.colorChooser.setColor(areaChatPingColorOptionWidget.currentColor = new Color(255, 183, 0, 255));
+			}), areaChatPingColorOptionWidget.pos("ur").adds(10, 0)).tooltip = resetButtonTooltip;
+			leftColumn = add(partyChatPingColorOptionWidget = new ColorOptionWidget("Party Chat (Alt+RClick):", "partyChatPing", 115, Integer.parseInt(partyChatPingColorSetting[0]), Integer.parseInt(partyChatPingColorSetting[1]), Integer.parseInt(partyChatPingColorSetting[2]), Integer.parseInt(partyChatPingColorSetting[3]), (Color col) -> {
+			}){}, leftColumn.pos("bl").adds(0, 4));
+			add(new Button(UI.scale(70), "Reset", false).action(() -> {
+				Utils.setprefsa("partyChatPing" + "_colorSetting", new String[]{"243", "0", "0", "255"});
+				partyChatPingColorOptionWidget.cb.colorChooser.setColor(partyChatPingColorOptionWidget.currentColor = new Color(243, 0, 0, 255));
+			}), partyChatPingColorOptionWidget.pos("ur").adds(10, 0)).tooltip = resetButtonTooltip;
+			partyChatPingColorOptionWidget.tooltip = partyChatPingColorOptionTooltip;
 
 			middleColumn = add(showObjectCollisionBoxesCheckBox = new CheckBox("Show Object Collision Boxes"){
 				{a = (Utils.getprefb("showObjectCollisionBoxes", false));}
@@ -2754,7 +2813,7 @@ public class OptWnd extends Window {
 					return(super.mousedown(ev));
 				}
 			}, middleColumn.pos("ur").adds(6, -10)).tooltip = objectPermanentHighlightingTooltip;;
-			add(new Label("Alt + Middle Click (Mouse Scroll Click)"){
+			middleColumn = add(new Label("Alt + Middle Click (Mouse Scroll Click)"){
 				@Override
 				public boolean mousedown(MouseDownEvent ev) {
 					if(ev.b == 1) {
@@ -2763,23 +2822,10 @@ public class OptWnd extends Window {
 					}
 					return(super.mousedown(ev));
 				}
-			}, middleColumn.pos("bl").adds(21, -6)).tooltip = objectPermanentHighlightingTooltip;;
+			}, middleColumn.pos("bl").adds(21, -6));
+			middleColumn.tooltip = objectPermanentHighlightingTooltip;
 
-			rightColumn = add(new Label("Object Pinging Colors:"), UI.scale(480, 0));
-			rightColumn = add(areaChatPingColorOptionWidget = new ColorOptionWidget("Area Chat (Alt+LClick):", "areaChatPing", 115, Integer.parseInt(areaChatPingColorSetting[0]), Integer.parseInt(areaChatPingColorSetting[1]), Integer.parseInt(areaChatPingColorSetting[2]), Integer.parseInt(areaChatPingColorSetting[3]), (Color col) -> {
-			}){}, rightColumn.pos("bl").adds(1, 1));
-			add(new Button(UI.scale(70), "Reset", false).action(() -> {
-				Utils.setprefsa("areaChatPing" + "_colorSetting", new String[]{"255", "183", "0", "255"});
-				areaChatPingColorOptionWidget.cb.colorChooser.setColor(areaChatPingColorOptionWidget.currentColor = new Color(255, 183, 0, 255));
-			}), areaChatPingColorOptionWidget.pos("ur").adds(10, 0)).tooltip = resetButtonTooltip;
-			rightColumn = add(partyChatPingColorOptionWidget = new ColorOptionWidget("Party Chat (Alt+RClick):", "partyChatPing", 115, Integer.parseInt(partyChatPingColorSetting[0]), Integer.parseInt(partyChatPingColorSetting[1]), Integer.parseInt(partyChatPingColorSetting[2]), Integer.parseInt(partyChatPingColorSetting[3]), (Color col) -> {
-			}){}, rightColumn.pos("bl").adds(0, 4));
-			add(new Button(UI.scale(70), "Reset", false).action(() -> {
-				Utils.setprefsa("partyChatPing" + "_colorSetting", new String[]{"243", "0", "0", "255"});
-				partyChatPingColorOptionWidget.cb.colorChooser.setColor(partyChatPingColorOptionWidget.currentColor = new Color(243, 0, 0, 255));
-			}), partyChatPingColorOptionWidget.pos("ur").adds(10, 0)).tooltip = resetButtonTooltip;
-            partyChatPingColorOptionWidget.tooltip = partyChatPingColorOptionTooltip;
-			rightColumn = add(showObjectsSpeedCheckBox = new CheckBox("Show Objects Speed"){
+			middleColumn = add(showObjectsSpeedCheckBox = new CheckBox("Show Objects Speed"){
 				{a = Utils.getprefb("showObjectsSpeed", false);}
 				public void changed(boolean val) {
 					Utils.setprefb("showObjectsSpeed", val);
@@ -2787,18 +2833,34 @@ public class OptWnd extends Window {
 						ui.gui.optionInfoMsg("Objects Speed is now " + (val ? "SHOWN" : "HIDDEN") + "!", (val ? msgGreen : msgGray), Audio.resclip(val ? Toggle.sfxon : Toggle.sfxoff));
 					}
 				}
-			}, rightColumn.pos("bl").adds(0, 12).x(UI.scale(480)));
+			}, middleColumn.pos("bl").adds(0, 12).x(UI.scale(240)));
 			showObjectsSpeedCheckBox.tooltip = showObjectsSpeedTooltip;
-			rightColumn = add(displayGrowthInfoCheckBox = new CheckBox("Display Growth Info on Plants and Trees"){
-				{a = (Utils.getprefb("displayGrowthInfo", false));}
+
+			boolean legacyGrowthInfo = Utils.getprefb("displayGrowthInfo", false);
+			rightColumn = add(displayCropGrowthInfoCheckBox = new CheckBox("Display Growth Info on Crops"){
+				{a = Utils.getprefb("displayCropGrowthInfo", legacyGrowthInfo);}
 				public void changed(boolean val) {
-					Utils.setprefb("displayGrowthInfo", val);
+					Utils.setprefb("displayCropGrowthInfo", val);
 					if (ui != null && ui.gui != null) {
-						ui.gui.optionInfoMsg("Growth Info on Plants and Trees is now " + (val ? "SHOWN" : "HIDDEN") + "!", (val ? msgGreen : msgGray), Audio.resclip(val ? Toggle.sfxon : Toggle.sfxoff));
+						ui.gui.optionInfoMsg("Growth Info on Crops is now " + (val ? "SHOWN" : "HIDDEN") + "!", (val ? msgGreen : msgGray), Audio.resclip(val ? Toggle.sfxon : Toggle.sfxoff));
 					}
 				}
-			}, rightColumn.pos("bl").adds(0, 17));
-			displayGrowthInfoCheckBox.tooltip = displayGrowthInfoTooltip;
+			}, UI.scale(480, 0));
+			displayCropGrowthInfoCheckBox.tooltip = displayCropGrowthInfoTooltip;
+			rightColumn = addCropDotColor("Seeds Stage Dot:", "cropSeedsStageDot", GobGrowthInfo.CropDot.SEEDS,
+					rightColumn.pos("bl").adds(12, 2));
+			rightColumn = addCropDotColor("Final Stage Dot:", "cropFinalStageDot", GobGrowthInfo.CropDot.FINAL,
+					rightColumn.pos("bl").adds(0, 4));
+			rightColumn = add(displayTreeBushGrowthInfoCheckBox = new CheckBox("Display Growth Info on Trees & Bushes"){
+				{a = Utils.getprefb("displayTreeBushGrowthInfo", legacyGrowthInfo);}
+				public void changed(boolean val) {
+					Utils.setprefb("displayTreeBushGrowthInfo", val);
+					if (ui != null && ui.gui != null) {
+						ui.gui.optionInfoMsg("Growth Info on Trees & Bushes is now " + (val ? "SHOWN" : "HIDDEN") + "!", (val ? msgGreen : msgGray), Audio.resclip(val ? Toggle.sfxon : Toggle.sfxoff));
+					}
+				}
+			}, rightColumn.pos("bl").adds(0, 12).x(UI.scale(480)));
+			displayTreeBushGrowthInfoCheckBox.tooltip = displayTreeBushGrowthInfoTooltip;
 			rightColumn = add(alsoShowOversizedTreesAbovePercentageCheckBox = new CheckBox("Also Show Trees Above %:"){
 				{a = (Utils.getprefb("alsoShowOversizedTreesAbovePercentage", true));}
 				public void changed(boolean val) {
@@ -2827,7 +2889,7 @@ public class OptWnd extends Window {
 						ui.gui.optionInfoMsg("Trees & Bushes Harvest Icons are now " + (val ? "SHOWN" : "HIDDEN") + "!", (val ? msgGreen : msgGray), Audio.resclip(val ? Toggle.sfxon : Toggle.sfxoff));
 					}
 				}
-			}, rightColumn.pos("bl").adds(0, 12).x(UI.scale(480)));
+			}, rightColumn.pos("bl").adds(0, 16).x(UI.scale(480)));
 			showTreesBushesHarvestIconsCheckBox.tooltip = showTreesBushesHarvestIconsTooltip;
 			rightColumn = add(showLowFoodWaterIconsCheckBox = new CheckBox("Show Low Food & Water Icons"){
 				{a = Utils.getprefb("showLowFoodWaterIcons", false);}
@@ -2850,6 +2912,17 @@ public class OptWnd extends Window {
 			}, rightColumn.pos("bl").adds(0, 2).x(UI.scale(480)));
 			showBeeSkepsHarvestIconsCheckBox.tooltip = showBeeSkepsHarvestIconsTooltip;
 
+			rightColumn = add(showFoodTroughFillLevelTextCheckBox = new CheckBox("Show Food Trough Fill Level Text"){
+				{a = Utils.getprefb("showFoodTroughFillLevelText", false);}
+				public void changed(boolean val) {
+					Utils.setprefb("showFoodTroughFillLevelText", val);
+					if (ui != null && ui.gui != null) {
+						ui.gui.optionInfoMsg("Food Trough Fill Level Text is now " + (val ? "SHOWN" : "HIDDEN") + "!", (val ? msgGreen : msgGray), Audio.resclip(val ? Toggle.sfxon : Toggle.sfxoff));
+					}
+				}
+			}, rightColumn.pos("bl").adds(0, 18));
+			showFoodTroughFillLevelTextCheckBox.tooltip = showFoodTroughFillLevelTextTooltip;
+
 			rightColumn = add(showBarrelContentsTextCheckBox = new CheckBox("Show Barrel Contents Text"){
 				{a = (Utils.getprefb("showBarrelContentsText", true));}
 				public void changed(boolean val) {
@@ -2858,7 +2931,7 @@ public class OptWnd extends Window {
 						ui.gui.optionInfoMsg("Barrel Contents Text is now " + (val ? "SHOWN" : "HIDDEN") + "!", (val ? msgGreen : msgGray), Audio.resclip(val ? Toggle.sfxon : Toggle.sfxoff));
 					}
 				}
-			}, rightColumn.pos("bl").adds(0, 13));
+			}, rightColumn.pos("bl").adds(0, 2));
 			showBarrelContentsTextCheckBox.tooltip = showBarrelContentsTextTooltip;
 
 			rightColumn = add(showIconSignTextCheckBox = new CheckBox("Show Icon Sign Text"){
@@ -2908,7 +2981,7 @@ public class OptWnd extends Window {
 					Utils.setprefb("removeMapTileBorders", val);
 					refreshMapCache();
 				}
-			}, rightColumn.pos("bl").adds(0, 15));
+			}, rightColumn.pos("bl").adds(0, 16));
             removeMapTileBordersCheckBox.tooltip = removeMapTileBordersTooltip;
 
 		rightColumn = add(simplifiedMapColorsCheckBox = new CheckBox("Simplified Map Colors"){
@@ -2957,7 +3030,8 @@ public class OptWnd extends Window {
 			}){}, rightColumn.pos("bl").adds(0, 4));
 
 		Widget backButton;
-			add(backButton = new PButton(UI.scale(200), "Back", 27, back, "Advanced Settings"), leftColumn.pos("bl").adds(0, 18).x(0));
+			int backY = Math.max(leftColumn.pos("bl").y, Math.max(middleColumn.pos("bl").y, rightColumn.pos("bl").y)) + UI.scale(18);
+			add(backButton = new PButton(UI.scale(200), "Back", 27, back, "Advanced Settings"), new Coord(0, backY));
 			pack();
 			centerBackButton(backButton, this);
 		}
@@ -3187,7 +3261,7 @@ public class OptWnd extends Window {
 		topNote.setcolor(Color.RED);
 		y = adda(topNote, UI.scale(155), y, 0.5, 0.0).pos("bl").adds(0, 5).y;
 		y = adda(new Label("If you do that, only one of them will work. God knows which."), UI.scale(155), y, 0.5, 0.0).pos("bl").adds(0, 5).y;
-		Scrollport scroll = add(new Scrollport(UI.scale(310, 360)), UI.scale(0, 60));
+		Scrollport scroll = add(new Scrollport(UI.scale(340, 360)), UI.scale(0, 60));
 	    Widget cont = scroll.cont;
 	    Widget prev;
 	    y = 0;
@@ -3276,7 +3350,7 @@ public class OptWnd extends Window {
 		Widget objectsLeft, objectsRight;
 		y = cont.adda(objectsLeft = new Label("Objects to Click:"), UI.scale(10), y + UI.scale(2), 0, 0.0).pos("bl").adds(0, 5).y;
 		objectsLeft = cont.add(new CheckBox("Fence Gates"){{a = Utils.getprefb("clickNearestObject_FenceGates", true);}
-			public void changed(boolean val) {Utils.setprefb("clickNearestObject_FenceGates", val);}}, objectsLeft.pos("ur").adds(4, 0)).settip("Open/Close the nearest Fence Gate.");
+			public void changed(boolean val) {Utils.setprefb("clickNearestObject_FenceGates", val);}}, objectsLeft.pos("ur").adds(8, 0)).settip("Open/Close the nearest Fence Gate.");
 		objectsRight = cont.add(new CheckBox("Forageables"){{a = Utils.getprefb("clickNearestObject_Forageables", true);}
 			public void changed(boolean val) {Utils.setprefb("clickNearestObject_Forageables", val);}}, objectsLeft.pos("ur").adds(38, 0)).settip("Pick the nearest Forageable.");
 		objectsLeft = cont.add(new CheckBox("Wall Gates"){{a = Utils.getprefb("clickNearestObject_WallGates", true);}
@@ -3302,9 +3376,9 @@ public class OptWnd extends Window {
 		Widget objectsLiftActionLeft, objectsLiftActionRight;
 		y = cont.adda(objectsLiftActionLeft = new Label("Objects to Lift:"), UI.scale(20), y + UI.scale(2), 0, 0.0).pos("bl").adds(0, 5).y;
 		objectsLiftActionLeft = cont.add(new CheckBox("Dead Animals"){{a = Utils.getprefb("wagonNearestLiftable_animalcarcass", true);}
-			public void changed(boolean val) {Utils.setprefb("wagonNearestLiftable_animalcarcass", val);}}, objectsLiftActionLeft.pos("ur").adds(39, 0)).settip("Lift the nearest animal carcass into Wagon/Cart.");
+			public void changed(boolean val) {Utils.setprefb("wagonNearestLiftable_animalcarcass", val);}}, objectsLiftActionLeft.pos("ur").adds(20, 0)).settip("Lift the nearest animal carcass into Wagon/Cart.");
 		objectsLiftActionRight = cont.add(new CheckBox("Containers"){{a = Utils.getprefb("wagonNearestLiftable_container", true);}
-			public void changed(boolean val) {Utils.setprefb("wagonNearestLiftable_container", val);}}, objectsLiftActionLeft.pos("ur").adds(4, 0)).settip("Lift the nearest storage container into Wagon/Cart.");
+			public void changed(boolean val) {Utils.setprefb("wagonNearestLiftable_container", val);}}, objectsLiftActionLeft.pos("ur").adds(14, 0)).settip("Lift the nearest storage container into Wagon/Cart.");
 		objectsLiftActionLeft = cont.add(new CheckBox("Tree Logs"){{a = Utils.getprefb("wagonNearestLiftable_log", true);}
 			public void changed(boolean val) {Utils.setprefb("wagonNearestLiftable_log", val);}}, objectsLiftActionLeft.pos("bl").adds(0, 4)).settip("Lift nearest log into Wagon/Cart.");
 
@@ -3314,7 +3388,8 @@ public class OptWnd extends Window {
         y+=UI.scale(20);
 		y = addbtn(cont, "Toggle Collision Boxes", GameUI.kb_toggleCollisionBoxes, y);
 		y = addbtn(cont, "Toggle Object Hiding", GameUI.kb_toggleHidingBoxes, y);
-		y = addbtn(cont, "Display Growth Info on Plants", GameUI.kb_toggleGrowthInfo, y);
+		y = addbtn(cont, "Display Growth Info on Crops", GameUI.kb_toggleCropGrowthInfo, y);
+		y = addbtn(cont, "Display Growth Info on Trees & Bushes", GameUI.kb_toggleTreeBushGrowthInfo, y);
 		y = addbtn(cont, "Show Tree/Bush Harvest Icons", GameUI.kb_toggleHarvestIcons, y);
 		y = addbtn(cont, "Show Low Food/Water Icons", GameUI.kb_toggleLowFoodWaterIcons, y);
 		y = addbtn(cont, "Show Bee Skep Harvest Icons", GameUI.kb_toggleBeeSkepIcons, y);
@@ -3354,12 +3429,12 @@ public class OptWnd extends Window {
 		super.draw(g);
 	    }
 
-	    protected KeyMatch mkmatch(KeyEvent ev) {
+	    protected KeyMatch mkmatch(KeyDownEvent ev) {
 		return(KeyMatch.forevent(ev, ~cmd.modign));
 	    }
 
-	    protected boolean handle(KeyEvent ev) {
-		if(ev.getKeyCode() == KeyEvent.VK_BACK_SPACE) {
+	    protected boolean handle(KeyDownEvent ev) {
+		if(ev.tkev().sym() == Key.Std.BACKSPACE) {
 		    cmd.set(null);
 		    super.set(cmd.key());
 		    return(true);
@@ -5028,6 +5103,7 @@ public class OptWnd extends Window {
 
 	}
 
+	public static CheckBox autoLootEnabledCheckBox;
     public static CheckBox autoLootHeadgearCheckBox;
     public static CheckBox autoLootNecklaceCheckBox;
     public static CheckBox autoLootShouldersCheckBox;
@@ -5064,9 +5140,17 @@ public class OptWnd extends Window {
             Widget leftColumn, rightColumn;
 
 			Scrollport scroll = add(new Scrollport(UI.scale(new Coord(350, 40))), 0, 0);
-			prev = scroll.cont;
-			addbtn(prev, "Loot Nearest Knocked Player hotkey:", GameUI.kb_lootNearestKnockedPlayer, 0);
+			addbtn(scroll.cont, "Loot Nearest Knocked Player hotkey:", GameUI.kb_lootNearestKnockedPlayer, 0);
 
+			prev = add(autoLootEnabledCheckBox = new CheckBox("Enable Auto-Loot") {
+				{a = Utils.getprefb("autoLootEnabled", true);}
+				public void changed(boolean val) {
+					Utils.setprefb("autoLootEnabled", val);
+					if (ui != null && ui.gui != null) {
+						ui.gui.optionInfoMsg("Auto-Looting is now " + (val ? "ENABLED" : "DISABLED") + "!", (val ? msgGreen : msgRed), Audio.resclip(val ? Toggle.sfxon : Toggle.sfxoff));
+					}
+				}
+			}, scroll.pos("bl").adds(0, 6));
 			prev = add(new Label("Auto-Loot the following gear from players (when stealing):"), prev.pos("bl").adds(0, 6));
 
             leftColumn = add(autoLootHeadgearCheckBox = new CheckBox("Headgear"){
@@ -5239,25 +5323,22 @@ public class OptWnd extends Window {
 	    }
 	}
 
-	private boolean handle(KeyEvent ev) {
-	    switch(ev.getKeyCode()) {
-	    case KeyEvent.VK_SHIFT: case KeyEvent.VK_CONTROL: case KeyEvent.VK_ALT:
-	    case KeyEvent.VK_META: case KeyEvent.VK_WINDOWS:
+	private boolean handle(KeyDownEvent ev) {
+	    if(ev.tkev().key().primary(Key.Std.MODKEYS) != null)
 		return(false);
-	    }
-	    int code = ev.getKeyCode();
-	    if(code == KeyEvent.VK_ESCAPE) {
+	    if(ev.tkev().sym() == Key.Std.ESCAPE) {
 		return(true);
 	    }
-	    if(code == KeyEvent.VK_BACK_SPACE) {
+	    if(ev.tkev().sym() == Key.Std.BACKSPACE) {
 		cmd.set(null);
 		return(true);
 	    }
-	    if(code == KeyEvent.VK_DELETE) {
+	    if(ev.tkev().sym() == Key.Std.DELETE) {
 		cmd.set(KeyMatch.nil);
 		return(true);
 	    }
 	    KeyMatch key = KeyMatch.forevent(ev, ~cmd.modign);
+	    Debug.dump(key);
 	    if(key != null)
 		cmd.set(key);
 	    return(true);
@@ -5307,7 +5388,7 @@ public class OptWnd extends Window {
 	public boolean keydown(KeyDownEvent ev) {
 	    if(!ev.grabbed)
 		return(super.keydown(ev));
-	    if(handle(ev.awt)) {
+	    if(handle(ev)) {
 		kg.remove();
 		kg = null;
 		cmd = null;
@@ -5523,6 +5604,8 @@ public class OptWnd extends Window {
 	private static final Object showCirclesUnderPartyMembersTooltip = RichText.render("This will put a colored circle under all party members." +
 			"\n" +
 			"\n$col[185,185,185]{If you are the party leader, your circle's color will always be the $col[218,163,0]{Leader's Color}, regardless of what you set $col[218,163,0]{Your Color} to.}", UI.scale(300));
+	private static final Object displayPartyMemberNumbersTooltip = RichText.render("Shows party numbers on teammate tiles, over your own portrait and on the map. The party leader is always #1." +
+			"\n\nWhen off, teammate tiles stay black, your portrait is visible and the map shows no numbers.", UI.scale(300));
 	private static final Object highlightCombatFoesTooltip = RichText.render("This will put a color highlight over all enemies that you are currently in combat with.", UI.scale(310));
 	private static final Object showCirclesUnderCombatFoesTooltip = RichText.render("This will put a colored circle under all enemies that you are currently in combat with.", UI.scale(300));
 	private static final Object targetSpriteTooltip = RichText.render("The target sprite uses the same color you set for Combat Foes.", UI.scale(300));
@@ -5546,13 +5629,11 @@ public class OptWnd extends Window {
 			"\nIt allows you to have more freedom when placing constructions/objects.", UI.scale(300));
 	private static final Object granularityAngleTooltip = RichText.render("This works like the :placeangle console command. " +
 			"\nIt allows you to have more freedom when rotating constructions/objects before placement.", UI.scale(300));
-	private static final Object displayGrowthInfoTooltip = RichText.render("This will show the following growth information:" +
+	private static final Object displayCropGrowthInfoTooltip = RichText.render("Shows the current growth stage of crops and a colored dot at the final stage." +
+			"\n$col[185,185,185]{Crops with a seeds stage (carrots, turnips, leeks, etc.) show a separate dot during that stage. You can change both colors below.}" +
 			"\n" +
-			"\n> Trees and Bushes will display their growth percentage (below 100%) and extra size percentage, if you enable the \"Also Show Trees Above %\" setting." +
-			"\n$col[185,185,185]{If a Tree or Bush is not showing a percentage below 100%, that means it reached full growth.}" +
-			"\n" +
-			"\n> Crops will generally display their growth stage as \"Current\", and a red dot when they reached the final stage." +
-			"\n$col[185,185,185]{Crops with a seeds stage (carrots, turnips, leeks, etc.) will also display a blue dot during the seeds stage.}" +
+			"\n$col[218,163,0]{Keybind:} $col[185,185,185]{This can also be toggled using a keybind.}", UI.scale(330));
+	private static final Object displayTreeBushGrowthInfoTooltip = RichText.render("Shows the growth percentage of trees and bushes. Enable \"Also Show Trees Above %\" to show the size percentage of oversized trees at or above the chosen threshold." +
 			"\n" +
 			"\n$col[218,163,0]{Keybind:} $col[185,185,185]{This can also be toggled using a keybind.}", UI.scale(330));
 	private static final Object highlightCliffsTooltip = RichText.render("$col[218,163,0]{Action Button:} $col[185,185,185]{This setting can also be turned on/off using an action button from the menu grid (Custom Client Extras → Toggles).}", UI.scale(320));
@@ -5589,6 +5670,7 @@ public class OptWnd extends Window {
 			"\n$col[185,185,185]{For example, you can use this to keep track of which cows you milked already, or whatever.}" +
 			"\n" +
 			"\n$col[218,163,0]{Note:} $col[185,185,185]{Disabling this setting will also reset the current list of highlighted objects.}", UI.scale(300));
+	private static final Object showFoodTroughFillLevelTextTooltip = RichText.render("Shows the swill level above Food Troughs, e.g. Swill <50%. The server does not report exact percentages for partially filled troughs.", UI.scale(300));
 	private static final Object showBarrelContentsTextTooltip = RichText.render("This adds text on top of barrels, to make it easier to determine what’s inside of them. Empty barrels won't show any text." +
 			"\n" +
 			"\n$col[218,163,0]{Keybind:} $col[185,185,185]{This can also be toggled using a keybind.}", UI.scale(300));
